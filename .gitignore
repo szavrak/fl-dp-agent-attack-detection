@@ -1,0 +1,9 @@
+__pycache__/
+.DS_Store
+data/
+paper2/cache/
+paper2/results_R1_local/
+paper2/results_R1_5seeds/
+paper2/results_R1_e5full/
+paper2/paper_springer_R1/
+paper2/accepted_cache.md5
