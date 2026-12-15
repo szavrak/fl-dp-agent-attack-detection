@@ -1,0 +1,36 @@
+# Environment for the manuscript's runs (Apple M1 Max, CPU; Python 3.12.2, Anaconda arm64).
+#
+# Provenance: torch, opacus and torch_geometric are recorded in the "versions"
+# field of 325 of the 339 result files; the other 14 (reported E1a, E1b, E1c
+# and host-cost outputs) record no version trio, and E1c records torch and
+# device separately. _pins.py additionally pins opacus and torch_geometric.
+# The remaining versions below were read from the same Anaconda environment on
+# 10 Dec 2026; package metadata collected on that date cannot establish every
+# package version for every earlier run.
+#
+# Set USE_TF=0 and TRANSFORMERS_NO_TF=1 when importing sentence-transformers.
+# Figure 2 (fig_privacy_utility.py) requires the system font
+# "Times New Roman"; the script aborts if that font is not installed.
+torch==2.12.0
+opacus==1.5.4
+torch_geometric==2.7.0
+sentence-transformers==5.4.1
+transformers==4.49.0
+scikit-learn==1.8.0
+numpy==2.3.5
+scipy==1.17.1
+matplotlib==3.11.0
+psutil==7.2.2
+
+# Optional, ONLY for the two-order (add/remove) privacy audit. That audit script
+# is not part of this release, and dp-accounting is not used by the training or
+# analysis pipeline, which computes privacy with the Opacus PRV accountant. This
+# is the workaround used in the author's existing environment, not a clean-room
+# recipe. dp-accounting 0.7.0 pins typing-extensions~=4.9.0 and declares
+# attrs<24, which conflict with torch 2.12.0 (needs typing-extensions>=4.10), so
+# a plain install downgrades those packages and breaks torch. Installing with
+# --no-deps keeps the working torch/typing-extensions/attrs but also skips
+# dp-accounting's own runtime deps absl-py and dm-tree, which must then be
+# present (the import fails without absl-py). In the author's environment
+# typing-extensions stayed at 4.15.0 and the needed deps were already installed:
+#   pip install --no-deps dp-accounting==0.7.0

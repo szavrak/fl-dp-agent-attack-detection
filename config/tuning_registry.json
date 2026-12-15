@@ -1,0 +1,130 @@
+{
+ "frozen": "before the first new fit of the main factorials (cells already known from the screening stage and reused are listed under amendments: provenance)",
+ "common": {
+  "data": "RAS-Eval pooled (4,402 sessions), frozen outer task folds config/outer_folds.json",
+  "arch": "mlp",
+  "seeds": [
+   7,
+   42,
+   123
+  ],
+  "outer_folds": 5,
+  "target_epsilon": 4.0,
+  "delta": 1e-05,
+  "accountant": "prv",
+  "optimizer": "Adam"
+ },
+ "screening_stage_existing": {
+  "description": "preliminary screening before this registry: centralized batch {64, 256} x epochs {25, 50, 100} at lr 1e-3 (Mac and Colab), clipping C {0.1, 0.5, 1} at lr {3e-4, 1e-3, 3e-3} and 100 epochs, and off-grid exploratory cells (lr 8e-3, 3e-2; 150 epochs; abandoned partial C 0.1/0.5 starts). Result: batch 64 and C 1 fixed for the centralized main search."
+ },
+ "learning_rates": [
+  0.0003,
+  0.0006,
+  0.001,
+  0.002,
+  0.003,
+  0.005,
+  0.01
+ ],
+ "centralized": {
+  "script": "experiments/dp_supervised.py",
+  "batch_size": 64,
+  "max_grad_norm": 1.0,
+  "val_split": "task",
+  "val_frac": 0.1,
+  "epochs": [
+   50,
+   100,
+   200,
+   300,
+   500
+  ],
+  "selection_metric": "unrounded mean over the 3 seeds of val_final.auroc (final epoch) within each outer fold (nested, primary); global choice for the exploratory curve: unrounded mean over all 15 seed-fold pairs",
+  "tie_order": "planned baseline (lr 1e-3, 50 ep) first, then fewer epochs, then lower learning rate",
+  "outputs": "results/tune_ext/lr{lr}_C1.0_e{epochs}/ (Mac); results_colab/tune_ext/... (Colab replica)"
+ },
+ "federated": {
+  "script": "experiments/fedavg.py",
+  "partition": "task",
+  "n_hosts": 4,
+  "val_cohort": "per_host",
+  "batch_size": 64,
+  "max_grad_norm": 1.0,
+  "total_local_epochs": [
+   50,
+   100,
+   200,
+   300
+  ],
+  "local_epochs_per_round": [
+   1,
+   2,
+   5
+  ],
+  "rounds": "total_local_epochs / local_epochs_per_round (all integers)",
+  "screen": {
+   "anchor": {
+    "lr": 0.003,
+    "total_local_epochs": 100,
+    "local_epochs_per_round": 1
+   },
+   "batch_size": [
+    32,
+    64,
+    128
+   ],
+   "max_grad_norm": [
+    0.1,
+    1.0,
+    2.0
+   ],
+   "follow_up": "per outer fold, its validation-winning batch/C pair is also run at its validation-winning main-grid schedule (identical fits reused); same for the global recipe"
+  },
+  "selection_metric": "unrounded mean over the 3 seeds of round_trace[-1].val_auroc (final round, global model, union of the four hosts' held-out sessions) within each outer fold (nested, primary); global choice over all 15 pairs for the exploratory curve",
+  "tie_order": "planned baseline (lr 1e-3, 50 total, 1 local) first, then shorter total training, then fewer communication rounds, then lower learning rate",
+  "outputs": "results/fl_tune/lr{lr}_B{batch}_C{C}_T{total}_L{local}/ (Mac); results_colab/fl_tune/... (Colab replica)"
+ },
+ "boundary_rule": {
+  "applies": "within each outer fold using only that fold's validation, and separately to the global winner; one coordinate at a time, other coordinates fixed",
+  "first_outside_points": {
+   "lr_low": 0.0001,
+   "lr_high": 0.03,
+   "centralized_epochs_low": 25,
+   "centralized_epochs_high": 750,
+   "fl_total_low": 20,
+   "fl_total_high": 450,
+   "fl_local_high": 10,
+   "fl_local_low": "1 is the lower bound"
+  },
+  "continuation": "if the outside point improves validation, take one more step in the same direction (valid integer FL schedule); report downturn = bracket, flat = plateau, rise = unresolved boundary",
+  "status": "directional checks outside the factorial; reported separately"
+ },
+ "platform_roles": "Mac (CPU) is the selection platform; Colab L4 replicates the factorials and the locked choices; independent L4 ranking reported separately",
+ "follow_ups": {
+  "tuned_E2_curve": "global centralized recipe; eps {0.5, 1, 2, 4, 8}, clip, inf; original E2 protocol (random inner validation, val_split random); both platforms; paired to planned E2",
+  "tuned_E4_curve": "global FL recipe; eps {0.5, 1, 2, 4, 8}, clip, inf; N = 4, per-host cohort; both platforms; paired to planned E4",
+  "tuned_lira": "centralized global recipe, lira_train.py design (M = 64), eps 4 and inf",
+  "c3": "recompute unseen-content AUROC and validation-selected operating points for the selected fits and tuned curves"
+ },
+ "reporting": "screening stage + frozen factorial; dated candidate inventory; validation tables; fold choices; paired outer-test estimates; disclosures: post hoc start, outer-test exposure during training, cross-fold validation/test reuse (3,480 / 4,402 centralized; 3,168 / 4,402 FL), per-fit privacy accounting only (search not accounted)",
+ "amendments": [
+  {
+   "date": "before any main-factorial selection was run and before any boundary (outside) point of this search was evaluated",
+   "provenance": "Cells whose results were already known (screening stage) and that are reused as factorial cells: Mac centralized (14): lr 1e-3 at 50 and 100 ep (tune/b64_e50, tune/b64_e100), and tune_ext/lr{lr}_C1.0_e{E} for (3e-4, 100), (3e-4, 200), (2e-3, 200), (2e-3, 300), (3e-3, 50), (3e-3, 100), (3e-3, 200), (3e-3, 300), (5e-3, 50), (5e-3, 100), (1e-2, 50), (1e-2, 100); Colab centralized (2): tune/b64_e50, tune/b64_e100; FL (both platforms): the planned cell lr 1e-3 / T 50 / L 1 from fl_E4/fl_mlp_task.json (eps-4 rows). Off-grid screening cells already known: lr 3e-2 / 100 ep (also the first upper lr point at 100 ep; reused if that check is triggered, since the fit is identical), lr 1e-3 / 25 ep (tune/b64_e25 on both platforms; the first lower epoch point at lr 1e-3, reused likewise), lr 8e-3 at 50/100 ep, lr 3e-3 / 150 ep, C 0.1 / 0.5 cells (not candidates).",
+   "boundary_decision": "Outside points are candidates: within each outer fold (that fold's validation only, unrounded mean over its 3 seeds) and separately for the global recipe (unrounded mean over all 15 pairs), an outside point replaces the in-grid choice only if its validation mean is strictly higher; replacement applies to the nested estimate (per fold) and to the tuned E2 / E4 / LiRA curves (global). At most two steps per direction.",
+   "second_outside_points": {
+    "lr_low": 3e-05,
+    "lr_high": 0.1,
+    "centralized_epochs_low": 10,
+    "centralized_epochs_high": 1000,
+    "fl_total_low": 10,
+    "fl_total_high": 600,
+    "fl_local_high": 25
+   },
+   "boundary_procedure": "Ladders: lr [3e-5, 1e-4] + grid + [3e-2, 0.1]; centralized epochs [10, 25] + grid + [750, 1000]; FL T [10, 20] + grid + [450, 600]; FL L grid + [10, 25] (L = 1 is the physical lower bound, reported as such, no check). For the in-grid choice c, every coordinate at a grid edge is checked separately with the other coordinates fixed at c: step 1 = next ladder point outward; if its validation mean is not strictly higher than c's, the direction is 'bracketed' and c stays; if higher, step 2 = the following ladder point; if step 2 is strictly higher than step 1 the direction is 'unresolved at the second point' and step 2 is the direction's best, else 'bracketed' and step 1 is the direction's best. The final choice is the highest validation mean among c and the directions' bests (c wins exact ties; between directions: lr, then epochs / T, then L). No further checks around a replaced choice. All FL ladder schedules give integer round counts. Outside fits are full cells (3 seeds x 5 folds, same settings and paths as the grid); a fold's choice uses only its own validation.",
+   "fl_screen_decision": "Tie order of the nine batch x C screen cells: (64, 1) first, then smaller batch, then smaller C. Per fold (that fold's validation) and globally (15 pairs): if the winning pair is not (64, 1), it is run at the boundary-resolved schedule and learning rate of that fold / of the global recipe (an identical fit, e.g. the screen cell itself, is reused) and replaces the (64, 1) choice only if its validation mean is strictly higher. Order: main grid -> boundary -> screen follow-up.",
+   "choice_manifest": "Each selector writes a dated, validation-only manifest (registry SHA-256, platform, all candidate validation means per fold and global, choices, boundary dispositions, pending runs) BEFORE any test value is printed; no test value is printed while any check is pending. The Mac manifest is the locked choice; the Colab L4 replica scores those locked choices (--locked) and, separately labelled, its own independent ranking.",
+   "reporting_additions": "Planned curves stay primary; tuned curves are exploratory. Per-fit privacy accounting reported, for FL including host-level sampling rates, steps, sigma and achieved epsilon; the search itself is not accounted."
+  }
+ ]
+}
